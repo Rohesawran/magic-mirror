@@ -44,6 +44,11 @@ const LEVELS = [
       { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }
     ],
     stars: [{ x: 10, y: 4 }],
+    collectibles: [
+      { x: 2, y: 2, type: 'crystal' },
+      { x: 7, y: 6, type: 'key' },
+      { x: 9, y: 7, type: 'treasure' }
+    ],
     fixedMirrors: [
       { x: 3, y: 4, angle: 45, fixed: true, variant: 'solar' },
       { x: 3, y: 1, angle: 135, fixed: true, variant: 'celestial' }
@@ -107,6 +112,7 @@ let currentLevelIndex = 0;
 let playerMirrors = [];
 let beamPath = [];
 let collectedStars = new Set();
+let collectedItems = new Set();
 let levelWon = false;
 let isMuted = false;
 let animTime = 0;
@@ -167,6 +173,7 @@ function initLevelButtons() {
 function loadLevel(index) {
   currentLevelIndex = index;
   playerMirrors = [];
+  collectedItems.clear();
   levelWon = false;
   winOverlay.classList.add('hidden');
   initLevelButtons();
@@ -695,6 +702,79 @@ function updatePlayer(dt) {
     player.x = Math.max(minX, Math.min(maxX, nextX));
     player.y = Math.max(minY, Math.min(maxY, nextY));
   }
+
+  // Check player collision with collectibles (crystal, key, treasure)
+  const items = LEVELS[currentLevelIndex].collectibles || [];
+  items.forEach((item, idx) => {
+    if (collectedItems.has(idx)) return;
+    const ix = item.x * TILE + TILE / 2;
+    const iy = item.y * TILE + TILE / 2;
+    if (Math.hypot(player.x - ix, player.y - iy) < player.radius + 16) {
+      collectedItems.add(idx);
+      playTone(660, 0.1, 'triangle', 0.14);
+      spawnParticles(ix, iy, item.type === 'crystal' ? '#81ecec' : '#fdcb6e');
+    }
+  });
+}
+
+function drawCollectibles() {
+  const items = LEVELS[currentLevelIndex].collectibles || [];
+  items.forEach((item, idx) => {
+    if (collectedItems.has(idx)) return;
+    const cx = item.x * TILE + TILE / 2;
+    const cy = item.y * TILE + TILE / 2 + Math.sin(animTime * 3 + idx) * 2.5;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    if (item.type === 'crystal') {
+      ctx.fillStyle = '#00cec9';
+      ctx.strokeStyle = '#81ecec';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#00cec9';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (item.type === 'key') {
+      ctx.strokeStyle = '#fdcb6e';
+      ctx.fillStyle = '#ffeaa7';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#fdcb6e';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(-6, 0, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(14, 0);
+      ctx.moveTo(10, 0);
+      ctx.lineTo(10, 5);
+      ctx.moveTo(14, 0);
+      ctx.lineTo(14, 5);
+      ctx.stroke();
+    } else if (item.type === 'treasure') {
+      ctx.fillStyle = '#6c5ce7';
+      ctx.strokeStyle = '#fdcb6e';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#fdcb6e';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.roundRect(-14, -10, 28, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Gold clasp
+      ctx.fillStyle = '#fdcb6e';
+      ctx.fillRect(-3, -3, 6, 7);
+    }
+
+    ctx.restore();
+  });
 }
 
 function drawPlayer() {
@@ -752,6 +832,7 @@ function render(timestamp) {
   drawGrid();
   drawWalls();
   drawStars();
+  drawCollectibles();
   drawPortal();
   drawBeam();
   drawEmitter();
