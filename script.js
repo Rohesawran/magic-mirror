@@ -82,8 +82,8 @@ const LEVELS = [
     ],
     fixedMirrors: [
       { x: 3, y: 7, angle: 45, fixed: true, variant: 'solar' },
-      { x: 3, y: 2, angle: 135, fixed: true, variant: 'celestial' },
-      { x: 8, y: 2, angle: 45, fixed: true, variant: 'solar' }
+      { x: 3, y: 2, angle: 135, fixed: true, variant: 'celestial', requiresType: 'crystal' },
+      { x: 8, y: 2, angle: 45, fixed: true, variant: 'solar', requiresType: 'key' }
     ],
     hazards: [
       { baseX: 9, baseY: 3, dx: 0, dy: 2, speed: 1.6 },
@@ -471,6 +471,15 @@ canvas.addEventListener('click', (e) => {
   const allMirrors = getAllMirrors();
   const clickedMirrorIdx = allMirrors.findIndex(m => m.x === gx && m.y === gy);
   if (clickedMirrorIdx !== -1 && allMirrors[clickedMirrorIdx].fixed) {
+    const mirror = allMirrors[clickedMirrorIdx];
+    if (mirror.requiresType) {
+      const selectedItem = selectedItemIndex !== null ? items[selectedItemIndex] : null;
+      if (!selectedItem || selectedItem.type !== mirror.requiresType) {
+        playTone(160, 0.18, 'sawtooth', 0.12);
+        spawnParticles(gx * TILE + TILE / 2, gy * TILE + TILE / 2, '#ff7675');
+        return;
+      }
+    }
     activeMirrorIndex = clickedMirrorIdx;
     mirrorActivationAnim = 1.0;
     playTone(523.25, 0.1, 'triangle', 0.14);
@@ -883,6 +892,16 @@ function drawMirrors() {
     ctx.fill();
 
     ctx.restore();
+
+    // Show restriction badge if mirror requires a specific object type
+    if (m.requiresType && !isActive) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 118, 117, 0.9)';
+      ctx.font = 'bold 9px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🔒 ${m.requiresType.toUpperCase()}`, cx, cy + 27);
+      ctx.restore();
+    }
   });
 
   // Draw selection highlight & mirror preview indicator
