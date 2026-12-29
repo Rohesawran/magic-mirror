@@ -5,6 +5,7 @@ const levelDisplay = document.getElementById('level-display');
 const mirrorsDisplay = document.getElementById('mirrors-display');
 const starsDisplay = document.getElementById('stars-display');
 const scoreDisplay = document.getElementById('score-display');
+const timerDisplay = document.getElementById('timer-display');
 const levelButtonsEl = document.getElementById('level-buttons');
 const winOverlay = document.getElementById('win-overlay');
 const winMessage = document.getElementById('win-message');
@@ -148,6 +149,7 @@ let activationsUsed = 0;
 let mirrorActivationAnim = 0;
 let warningTimer = 0;
 let warningPos = null;
+let timeRemaining = 90;
 let levelWon = false;
 let isMuted = false;
 let animTime = 0;
@@ -221,7 +223,9 @@ function loadLevel(index) {
   mirrorActivationAnim = 0;
   warningTimer = 0;
   warningPos = null;
+  timeRemaining = LEVELS[index].timeLimit || 90;
   levelWon = false;
+  winOverlay.querySelector('h2').textContent = '🌟 Level Complete!';
   winOverlay.classList.add('hidden');
   initLevelButtons();
   updateBeam();
@@ -235,6 +239,9 @@ function updateHUD() {
   mirrorsDisplay.textContent = `${remaining} left`;
   starsDisplay.textContent = `${collectedStars.size} / ${level.stars.length}`;
   scoreDisplay.textContent = `${score}`;
+  const secs = Math.max(0, Math.ceil(timeRemaining));
+  timerDisplay.textContent = `${secs}s`;
+  timerDisplay.style.color = secs <= 15 ? '#ff7675' : 'var(--gold)';
 }
 
 function validateTargets() {
@@ -1281,6 +1288,20 @@ function render(timestamp) {
 
   if (homeScreen.classList.contains('hidden')) {
     updatePlayer(dt);
+    if (!levelWon && timeRemaining > 0) {
+      timeRemaining = Math.max(0, timeRemaining - dt);
+      const secs = Math.ceil(timeRemaining);
+      timerDisplay.textContent = `${secs}s`;
+      timerDisplay.style.color = secs <= 15 ? '#ff7675' : 'var(--gold)';
+      if (timeRemaining === 0) {
+        levelWon = true;
+        playTone(140, 0.3, 'sawtooth', 0.15);
+        winOverlay.querySelector('h2').textContent = "⏳ Time's Up!";
+        winMessage.textContent = 'The arcane timer ran out. Try again!';
+        nextLevelBtn.style.display = 'none';
+        winOverlay.classList.remove('hidden');
+      }
+    }
   }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
