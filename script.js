@@ -721,6 +721,21 @@ homeSoundBtn.addEventListener('click', toggleSound);
 muteBtn.addEventListener('click', toggleSound);
 homeBtn.addEventListener('click', showHome);
 
+// Keyboard input handling
+window.addEventListener('keydown', (e) => {
+  if (homeScreen.classList.contains('hidden')) {
+    if (e.key === 'r' || e.key === 'R') {
+      loadLevel(currentLevelIndex);
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleSound();
+    } else if (e.key === 'Escape') {
+      showHome();
+    } else if (e.key >= '1' && e.key <= String(LEVELS.length)) {
+      loadLevel(Number(e.key) - 1);
+    }
+  }
+});
+
 // Start game
 initHomeLevelGrid();
 loadLevel(0);
