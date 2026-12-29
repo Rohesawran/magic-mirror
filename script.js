@@ -49,6 +49,11 @@ const LEVELS = [
       { x: 7, y: 6, type: 'key' },
       { x: 9, y: 7, type: 'treasure' }
     ],
+    targets: [
+      { x: 9, y: 2, requiredType: 'crystal' },
+      { x: 4, y: 6, requiredType: 'key' },
+      { x: 2, y: 7, requiredType: 'treasure' }
+    ],
     fixedMirrors: [
       { x: 3, y: 4, angle: 45, fixed: true, variant: 'solar' },
       { x: 3, y: 1, angle: 135, fixed: true, variant: 'celestial' }
@@ -942,6 +947,41 @@ function updatePlayer(dt) {
   });
 }
 
+function drawTargets() {
+  const targets = LEVELS[currentLevelIndex].targets || [];
+  const items = LEVELS[currentLevelIndex].collectibles || [];
+
+  targets.forEach((t, idx) => {
+    const cx = t.x * TILE + TILE / 2;
+    const cy = t.y * TILE + TILE / 2;
+    const isMatched = items.some(
+      (it, i) => !collectedItems.has(i) && it.x === t.x && it.y === t.y && it.type === t.requiredType
+    );
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Glowing pedestal base
+    ctx.fillStyle = isMatched ? 'rgba(85, 239, 196, 0.25)' : 'rgba(108, 92, 231, 0.18)';
+    ctx.strokeStyle = isMatched ? '#55efc4' : '#a29bfe';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = isMatched ? '#55efc4' : '#a29bfe';
+    ctx.shadowBlur = isMatched ? 16 : 8;
+    ctx.beginPath();
+    ctx.roundRect(-22, -22, 44, 44, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Required object label
+    ctx.fillStyle = isMatched ? '#55efc4' : '#fdcb6e';
+    ctx.font = 'bold 10px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(t.requiredType.toUpperCase(), 0, 19);
+
+    ctx.restore();
+  });
+}
+
 function drawCollectibles() {
   const items = LEVELS[currentLevelIndex].collectibles || [];
   items.forEach((item, idx) => {
@@ -1096,6 +1136,7 @@ function render(timestamp) {
   drawFireflies();
   drawGrid();
   drawWalls();
+  drawTargets();
   drawStars();
   drawCollectibles();
   drawPortal();
