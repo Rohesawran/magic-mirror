@@ -124,6 +124,8 @@ let score = 0;
 let selectedItemIndex = null;
 let activeMirrorIndex = null;
 let mirrorActivationAnim = 0;
+let warningTimer = 0;
+let warningPos = null;
 let levelWon = false;
 let isMuted = false;
 let animTime = 0;
@@ -189,6 +191,8 @@ function loadLevel(index) {
   selectedItemIndex = null;
   activeMirrorIndex = null;
   mirrorActivationAnim = 0;
+  warningTimer = 0;
+  warningPos = null;
   levelWon = false;
   winOverlay.classList.add('hidden');
   initLevelButtons();
@@ -219,6 +223,19 @@ function validateTargets() {
       score += 100;
       playTone(783.99, 0.14, 'triangle', 0.16);
       spawnParticles(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2, '#55efc4');
+      return;
+    }
+
+    // Check for incorrect object placed on this target
+    const wrongItem = items.find(
+      (it, i) => !collectedItems.has(i) && it.x === t.x && it.y === t.y && it.type !== t.requiredType
+    );
+    if (wrongItem) {
+      score = Math.max(0, score - 25);
+      warningTimer = 1.0;
+      warningPos = { x: t.x, y: t.y };
+      playTone(150, 0.22, 'sawtooth', 0.14);
+      spawnParticles(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2, '#ff7675');
     }
   });
   updateHUD();
@@ -973,6 +990,10 @@ function updatePlayer(dt) {
 }
 
 function drawTargets() {
+  if (warningTimer > 0) {
+    warningTimer = Math.max(0, warningTimer - 0.025);
+  }
+
   const targets = LEVELS[currentLevelIndex].targets || [];
   const items = LEVELS[currentLevelIndex].collectibles || [];
 
@@ -982,16 +1003,19 @@ function drawTargets() {
     const isMatched = items.some(
       (it, i) => !collectedItems.has(i) && it.x === t.x && it.y === t.y && it.type === t.requiredType
     );
+    const isWarning = warningTimer > 0 && warningPos && warningPos.x === t.x && warningPos.y === t.y;
 
     ctx.save();
     ctx.translate(cx, cy);
 
     // Glowing pedestal base
-    ctx.fillStyle = isMatched ? 'rgba(85, 239, 196, 0.25)' : 'rgba(108, 92, 231, 0.18)';
-    ctx.strokeStyle = isMatched ? '#55efc4' : '#a29bfe';
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = isMatched ? '#55efc4' : '#a29bfe';
-    ctx.shadowBlur = isMatched ? 16 : 8;
+    ctx.fillStyle = isWarning
+      ? `rgba(255, 118, 117, ${0.4 * warningTimer})`
+      : (isMatched ? 'rgba(85, 239, 196, 0.25)' : 'rgba(108, 92, 231, 0.18)');
+    ctx.strokeStyle = isWarning ? '#ff7675' : (isMatched ? '#55efc4' : '#a29bfe');
+    ctx.lineWidth = isWarning ? 3.5 : 2.5;
+    ctx.shadowColor = isWarning ? '#d63031' : (isMatched ? '#55efc4' : '#a29bfe');
+    ctx.shadowBlur = isWarning ? 20 : (isMatched ? 16 : 8);
     ctx.beginPath();
     ctx.roundRect(-22, -22, 44, 44, 10);
     ctx.fill();
