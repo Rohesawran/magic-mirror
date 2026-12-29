@@ -11,6 +11,20 @@ const nextLevelBtn = document.getElementById('next-level-btn');
 const replayBtn = document.getElementById('replay-btn');
 const resetBtn = document.getElementById('reset-btn');
 const muteBtn = document.getElementById('mute-btn');
+const homeBtn = document.getElementById('home-btn');
+
+const homeScreen = document.getElementById('home-screen');
+const gameScreen = document.getElementById('game-screen');
+const homeMenu = document.getElementById('home-menu');
+const homePlayBtn = document.getElementById('home-play-btn');
+const homeLevelsBtn = document.getElementById('home-levels-btn');
+const homeInstructionsBtn = document.getElementById('home-instructions-btn');
+const homeSoundBtn = document.getElementById('home-sound-btn');
+const homeLevelsPanel = document.getElementById('home-levels-panel');
+const homeLevelGrid = document.getElementById('home-level-grid');
+const homeLevelsBack = document.getElementById('home-levels-back');
+const homeInstructionsPanel = document.getElementById('home-instructions-panel');
+const homeInstructionsBack = document.getElementById('home-instructions-back');
 
 const COLS = 12;
 const ROWS = 9;
@@ -641,11 +655,73 @@ nextLevelBtn.addEventListener('click', () => {
 replayBtn.addEventListener('click', () => loadLevel(currentLevelIndex));
 resetBtn.addEventListener('click', () => loadLevel(currentLevelIndex));
 
-muteBtn.addEventListener('click', () => {
+function toggleSound() {
   isMuted = !isMuted;
-  muteBtn.textContent = isMuted ? '🔇 Sound: Off' : '🔊 Sound: On';
+  const label = isMuted ? '🔇 Sound: Off' : '🔊 Sound: On';
+  muteBtn.textContent = label;
+  homeSoundBtn.textContent = label;
+}
+
+function showGame(levelIdx = currentLevelIndex) {
+  homeScreen.classList.add('hidden');
+  gameScreen.classList.remove('hidden');
+  loadLevel(levelIdx);
+}
+
+function showHome() {
+  gameScreen.classList.add('hidden');
+  homeScreen.classList.remove('hidden');
+  homeLevelsPanel.classList.add('hidden');
+  homeInstructionsPanel.classList.add('hidden');
+  homeMenu.classList.remove('hidden');
+}
+
+function initHomeLevelGrid() {
+  homeLevelGrid.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn';
+    btn.textContent = `${idx + 1}`;
+    btn.title = lvl.name;
+    btn.addEventListener('click', () => {
+      playTone(440, 0.08, 'triangle', 0.12);
+      showGame(idx);
+    });
+    homeLevelGrid.appendChild(btn);
+  });
+}
+
+// Home screen listeners
+homePlayBtn.addEventListener('click', () => {
+  playTone(523.25, 0.1, 'triangle', 0.12);
+  showGame(0);
 });
 
+homeLevelsBtn.addEventListener('click', () => {
+  homeMenu.classList.add('hidden');
+  homeLevelsPanel.classList.remove('hidden');
+});
+
+homeLevelsBack.addEventListener('click', () => {
+  homeLevelsPanel.classList.add('hidden');
+  homeMenu.classList.remove('hidden');
+});
+
+homeInstructionsBtn.addEventListener('click', () => {
+  homeMenu.classList.add('hidden');
+  homeInstructionsPanel.classList.remove('hidden');
+});
+
+homeInstructionsBack.addEventListener('click', () => {
+  homeInstructionsPanel.classList.add('hidden');
+  homeMenu.classList.remove('hidden');
+});
+
+homeSoundBtn.addEventListener('click', toggleSound);
+muteBtn.addEventListener('click', toggleSound);
+homeBtn.addEventListener('click', showHome);
+
 // Start game
+initHomeLevelGrid();
 loadLevel(0);
 requestAnimationFrame(render);

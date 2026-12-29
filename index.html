@@ -7,7 +7,40 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-container">
+  <!-- Home Screen -->
+  <div id="home-screen" class="home-screen">
+    <div class="home-card">
+      <div class="home-badge">✨ Arcane Reflection Puzzle ✨</div>
+      <h1 class="home-title">MAGIC MIRROR</h1>
+      <p class="home-subtitle">Guide the enchanted beam through the castle chamber to awaken the portal.</p>
+
+      <div id="home-menu" class="home-menu">
+        <button id="home-play-btn" class="btn btn-primary home-btn">▶ Play Game</button>
+        <button id="home-levels-btn" class="btn btn-secondary home-btn">🗺️ Level Selection</button>
+        <button id="home-instructions-btn" class="btn btn-secondary home-btn">📜 Instructions</button>
+        <button id="home-sound-btn" class="btn btn-secondary home-btn">🔊 Sound: On</button>
+      </div>
+
+      <div id="home-levels-panel" class="home-subpanel hidden">
+        <h3>Select a Level</h3>
+        <div id="home-level-grid" class="level-grid"></div>
+        <button id="home-levels-back" class="btn btn-secondary full-width">← Back</button>
+      </div>
+
+      <div id="home-instructions-panel" class="home-subpanel hidden">
+        <h3>How to Play</h3>
+        <ul class="instructions">
+          <li><strong>Left Click</strong> an empty tile to place a mirror.</li>
+          <li><strong>Left Click</strong> a mirror to rotate it 45°.</li>
+          <li><strong>Right Click</strong> a mirror to remove it.</li>
+          <li>Collect <strong>Golden Stars</strong> and guide the beam to the <strong>Portal</strong>!</li>
+        </ul>
+        <button id="home-instructions-back" class="btn btn-secondary full-width">← Back</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="game-screen" class="app-container hidden">
     <header class="game-header">
       <div class="title-group">
         <h1>✨ Magic Mirror</h1>
@@ -62,6 +95,7 @@
         <div class="panel-section actions-section">
           <button id="reset-btn" class="btn btn-secondary full-width">↺ Reset Level</button>
           <button id="mute-btn" class="btn btn-secondary full-width">🔊 Sound: On</button>
+          <button id="home-btn" class="btn btn-secondary full-width">🏰 Home Screen</button>
         </div>
       </aside>
     </main>
