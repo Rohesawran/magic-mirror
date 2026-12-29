@@ -204,6 +204,34 @@ function getMirrorAt(gx, gy) {
   return getAllMirrors().find(m => m.x === gx && m.y === gy);
 }
 
+function isRestrictedForObject(gx, gy) {
+  if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return true;
+  if (isOccupied(gx, gy)) return true;
+  const items = LEVELS[currentLevelIndex].collectibles || [];
+  const hasItem = items.some((it, idx) => !collectedItems.has(idx) && it.x === gx && it.y === gy);
+  if (hasItem) return true;
+  return false;
+}
+
+function findValidMirrorPosition(targetX, targetY) {
+  if (!isRestrictedForObject(targetX, targetY)) {
+    return { x: targetX, y: targetY };
+  }
+  for (let radius = 1; radius <= 3; radius++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
+        const nx = targetX + dx;
+        const ny = targetY + dy;
+        if (!isRestrictedForObject(nx, ny)) {
+          return { x: nx, y: ny };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 function isOccupied(gx, gy) {
   const level = LEVELS[currentLevelIndex];
   if (level.emitter.x === gx && level.emitter.y === gy) return true;
@@ -343,16 +371,12 @@ canvas.addEventListener('click', (e) => {
   const items = LEVELS[currentLevelIndex].collectibles || [];
   if (selectedItemIndex !== null && !collectedItems.has(selectedItemIndex)) {
     const sel = items[selectedItemIndex];
-    const mirrorX = COLS - 1 - sel.x;
-    const mirrorY = sel.y;
-    if ((gx === sel.x && gy === sel.y) || (gx === mirrorX && gy === mirrorY)) {
-      const alreadyExists = items.some(it => it.x === mirrorX && it.y === mirrorY && it.type === sel.type);
-      if (!alreadyExists && !isWall(mirrorX, mirrorY)) {
-        items.push({ x: mirrorX, y: mirrorY, type: sel.type, mirrored: true });
-        playTone(587.33, 0.12, 'triangle', 0.15);
-        spawnParticles(sel.x * TILE + TILE / 2, sel.y * TILE + TILE / 2, '#a29bfe');
-        spawnParticles(mirrorX * TILE + TILE / 2, mirrorY * TILE + TILE / 2, '#fdcb6e');
-      }
+    const validPos = findValidMirrorPosition(COLS - 1 - sel.x, sel.y);
+    if (validPos && ((gx === sel.x && gy === sel.y) || (gx === validPos.x && gy === validPos.y))) {
+      items.push({ x: validPos.x, y: validPos.y, type: sel.type, mirrored: true });
+      playTone(587.33, 0.12, 'triangle', 0.15);
+      spawnParticles(sel.x * TILE + TILE / 2, sel.y * TILE + TILE / 2, '#a29bfe');
+      spawnParticles(validPos.x * TILE + TILE / 2, validPos.y * TILE + TILE / 2, '#fdcb6e');
       selectedItemIndex = null;
       return;
     }
@@ -491,8 +515,9 @@ function drawFireflies() {
     if (sel) {
       const sx = sel.x * TILE + TILE / 2;
       const sy = sel.y * TILE + TILE / 2;
-      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
-      const my = sel.y * TILE + TILE / 2;
+      const validPos = findValidMirrorPosition(COLS - 1 - sel.x, sel.y);
+      const mx = (validPos ? validPos.x : COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = (validPos ? validPos.y : sel.y) * TILE + TILE / 2;
 
       ctx.save();
       // Highlight ring around selected object
@@ -653,8 +678,9 @@ function drawStars() {
     if (sel) {
       const sx = sel.x * TILE + TILE / 2;
       const sy = sel.y * TILE + TILE / 2;
-      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
-      const my = sel.y * TILE + TILE / 2;
+      const validPos = findValidMirrorPosition(COLS - 1 - sel.x, sel.y);
+      const mx = (validPos ? validPos.x : COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = (validPos ? validPos.y : sel.y) * TILE + TILE / 2;
 
       ctx.save();
       // Highlight ring around selected object
@@ -752,8 +778,9 @@ function drawMirrors() {
     if (sel) {
       const sx = sel.x * TILE + TILE / 2;
       const sy = sel.y * TILE + TILE / 2;
-      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
-      const my = sel.y * TILE + TILE / 2;
+      const validPos = findValidMirrorPosition(COLS - 1 - sel.x, sel.y);
+      const mx = (validPos ? validPos.x : COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = (validPos ? validPos.y : sel.y) * TILE + TILE / 2;
 
       ctx.save();
       // Highlight ring around selected object
@@ -942,8 +969,9 @@ function drawCollectibles() {
     if (sel) {
       const sx = sel.x * TILE + TILE / 2;
       const sy = sel.y * TILE + TILE / 2;
-      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
-      const my = sel.y * TILE + TILE / 2;
+      const validPos = findValidMirrorPosition(COLS - 1 - sel.x, sel.y);
+      const mx = (validPos ? validPos.x : COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = (validPos ? validPos.y : sel.y) * TILE + TILE / 2;
 
       ctx.save();
       // Highlight ring around selected object
