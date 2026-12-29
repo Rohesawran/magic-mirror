@@ -113,6 +113,7 @@ let playerMirrors = [];
 let beamPath = [];
 let collectedStars = new Set();
 let collectedItems = new Set();
+let selectedItemIndex = null;
 let levelWon = false;
 let isMuted = false;
 let animTime = 0;
@@ -174,6 +175,7 @@ function loadLevel(index) {
   currentLevelIndex = index;
   playerMirrors = [];
   collectedItems.clear();
+  selectedItemIndex = null;
   levelWon = false;
   winOverlay.classList.add('hidden');
   initLevelButtons();
@@ -335,22 +337,35 @@ canvas.addEventListener('click', (e) => {
   const { gx, gy } = getGridCoords(e);
   if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
 
-  // Core Magic Mirror mechanic: clicking a collectible conjures an identical duplicate at the mirrored position
+  // Core Magic Mirror mechanic:
+  // 1st click selects & highlights an object + shows mirror preview
+  // 2nd click (or clicking the ghost preview) conjures the duplicate
   const items = LEVELS[currentLevelIndex].collectibles || [];
+  if (selectedItemIndex !== null && !collectedItems.has(selectedItemIndex)) {
+    const sel = items[selectedItemIndex];
+    const mirrorX = COLS - 1 - sel.x;
+    const mirrorY = sel.y;
+    if ((gx === sel.x && gy === sel.y) || (gx === mirrorX && gy === mirrorY)) {
+      const alreadyExists = items.some(it => it.x === mirrorX && it.y === mirrorY && it.type === sel.type);
+      if (!alreadyExists && !isWall(mirrorX, mirrorY)) {
+        items.push({ x: mirrorX, y: mirrorY, type: sel.type, mirrored: true });
+        playTone(587.33, 0.12, 'triangle', 0.15);
+        spawnParticles(sel.x * TILE + TILE / 2, sel.y * TILE + TILE / 2, '#a29bfe');
+        spawnParticles(mirrorX * TILE + TILE / 2, mirrorY * TILE + TILE / 2, '#fdcb6e');
+      }
+      selectedItemIndex = null;
+      return;
+    }
+  }
+
   const clickedItemIdx = items.findIndex((item, idx) => !collectedItems.has(idx) && item.x === gx && item.y === gy);
   if (clickedItemIdx !== -1) {
-    const original = items[clickedItemIdx];
-    const mirrorX = COLS - 1 - original.x;
-    const mirrorY = original.y;
-    const alreadyExists = items.some(it => it.x === mirrorX && it.y === mirrorY && it.type === original.type);
-    if (!alreadyExists && !isWall(mirrorX, mirrorY)) {
-      items.push({ x: mirrorX, y: mirrorY, type: original.type, mirrored: true });
-      playTone(587.33, 0.12, 'triangle', 0.15);
-      spawnParticles(gx * TILE + TILE / 2, gy * TILE + TILE / 2, '#a29bfe');
-      spawnParticles(mirrorX * TILE + TILE / 2, mirrorY * TILE + TILE / 2, '#fdcb6e');
-    }
+    selectedItemIndex = clickedItemIdx;
+    playTone(440, 0.06, 'sine', 0.1);
     return;
   }
+
+  selectedItemIndex = null;
 
   const existingPlayerMirror = playerMirrors.find(m => m.x === gx && m.y === gy);
   if (existingPlayerMirror) {
@@ -469,6 +484,45 @@ function drawFireflies() {
     ctx.fill();
     ctx.restore();
   });
+
+  // Draw selection highlight & mirror preview indicator
+  if (selectedItemIndex !== null && !collectedItems.has(selectedItemIndex)) {
+    const sel = items[selectedItemIndex];
+    if (sel) {
+      const sx = sel.x * TILE + TILE / 2;
+      const sy = sel.y * TILE + TILE / 2;
+      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = sel.y * TILE + TILE / 2;
+
+      ctx.save();
+      // Highlight ring around selected object
+      ctx.strokeStyle = '#fdcb6e';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#fdcb6e';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 23 + Math.sin(animTime * 5) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dashed projection line to mirrored position
+      ctx.strokeStyle = 'rgba(253, 203, 110, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+
+      // Ghost preview ring at mirrored position
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#a29bfe';
+      ctx.shadowColor = '#a29bfe';
+      ctx.beginPath();
+      ctx.arc(mx, my, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 }
 
 function drawGrid() {
@@ -592,6 +646,45 @@ function drawStars() {
     ctx.stroke();
     ctx.restore();
   });
+
+  // Draw selection highlight & mirror preview indicator
+  if (selectedItemIndex !== null && !collectedItems.has(selectedItemIndex)) {
+    const sel = items[selectedItemIndex];
+    if (sel) {
+      const sx = sel.x * TILE + TILE / 2;
+      const sy = sel.y * TILE + TILE / 2;
+      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = sel.y * TILE + TILE / 2;
+
+      ctx.save();
+      // Highlight ring around selected object
+      ctx.strokeStyle = '#fdcb6e';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#fdcb6e';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 23 + Math.sin(animTime * 5) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dashed projection line to mirrored position
+      ctx.strokeStyle = 'rgba(253, 203, 110, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+
+      // Ghost preview ring at mirrored position
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#a29bfe';
+      ctx.shadowColor = '#a29bfe';
+      ctx.beginPath();
+      ctx.arc(mx, my, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 }
 
 function drawMirrors() {
@@ -652,6 +745,45 @@ function drawMirrors() {
 
     ctx.restore();
   });
+
+  // Draw selection highlight & mirror preview indicator
+  if (selectedItemIndex !== null && !collectedItems.has(selectedItemIndex)) {
+    const sel = items[selectedItemIndex];
+    if (sel) {
+      const sx = sel.x * TILE + TILE / 2;
+      const sy = sel.y * TILE + TILE / 2;
+      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = sel.y * TILE + TILE / 2;
+
+      ctx.save();
+      // Highlight ring around selected object
+      ctx.strokeStyle = '#fdcb6e';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#fdcb6e';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 23 + Math.sin(animTime * 5) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dashed projection line to mirrored position
+      ctx.strokeStyle = 'rgba(253, 203, 110, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+
+      // Ghost preview ring at mirrored position
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#a29bfe';
+      ctx.shadowColor = '#a29bfe';
+      ctx.beginPath();
+      ctx.arc(mx, my, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 }
 
 function drawBeam() {
@@ -803,6 +935,45 @@ function drawCollectibles() {
 
     ctx.restore();
   });
+
+  // Draw selection highlight & mirror preview indicator
+  if (selectedItemIndex !== null && !collectedItems.has(selectedItemIndex)) {
+    const sel = items[selectedItemIndex];
+    if (sel) {
+      const sx = sel.x * TILE + TILE / 2;
+      const sy = sel.y * TILE + TILE / 2;
+      const mx = (COLS - 1 - sel.x) * TILE + TILE / 2;
+      const my = sel.y * TILE + TILE / 2;
+
+      ctx.save();
+      // Highlight ring around selected object
+      ctx.strokeStyle = '#fdcb6e';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#fdcb6e';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 23 + Math.sin(animTime * 5) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dashed projection line to mirrored position
+      ctx.strokeStyle = 'rgba(253, 203, 110, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+
+      // Ghost preview ring at mirrored position
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#a29bfe';
+      ctx.shadowColor = '#a29bfe';
+      ctx.beginPath();
+      ctx.arc(mx, my, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 }
 
 function drawPlayer() {
