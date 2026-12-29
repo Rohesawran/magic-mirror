@@ -44,7 +44,10 @@ const LEVELS = [
       { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }
     ],
     stars: [{ x: 10, y: 4 }],
-    fixedMirrors: []
+    fixedMirrors: [
+      { x: 3, y: 4, angle: 45, fixed: true, variant: 'solar' },
+      { x: 3, y: 1, angle: 135, fixed: true, variant: 'celestial' }
+    ]
   },
   {
     name: 'Around the Ruin',
@@ -557,38 +560,59 @@ function drawStars() {
 }
 
 function drawMirrors() {
-  getAllMirrors().forEach(m => {
+  getAllMirrors().forEach((m, index) => {
     const cx = m.x * TILE + TILE / 2;
     const cy = m.y * TILE + TILE / 2;
+    const isSolar = m.variant === 'solar' || (m.fixed && index % 2 === 0);
+    const frameColor = isSolar ? '#fdcb6e' : '#00cec9';
+    const glowColor = isSolar ? '#f39c12' : '#a29bfe';
+    const pulse = 10 + Math.sin(animTime * 4 + index) * 4;
 
     ctx.save();
     ctx.translate(cx, cy);
+
+    // Magical aura ring around the mirror
+    ctx.strokeStyle = isSolar ? 'rgba(253, 203, 110, 0.25)' : 'rgba(162, 155, 254, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24 + Math.sin(animTime * 3 + index) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting magical spark
+    const orbitAngle = animTime * (isSolar ? 2.2 : -2.6) + index;
+    ctx.fillStyle = isSolar ? '#ffeaa7' : '#81ecec';
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(Math.cos(orbitAngle) * 24, Math.sin(orbitAngle) * 24, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.rotate((-m.angle * Math.PI) / 180);
 
-    // Ornate gold/blue frame
-    ctx.strokeStyle = m.fixed ? '#fdcb6e' : '#74b9ff';
-    ctx.lineWidth = 7;
+    // Unique glowing frame
+    ctx.strokeStyle = frameColor;
+    ctx.lineWidth = 8;
     ctx.lineCap = 'round';
-    ctx.shadowColor = m.fixed ? '#fdcb6e' : '#a29bfe';
-    ctx.shadowBlur = 12;
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = pulse;
     ctx.beginPath();
     ctx.moveTo(-22, 0);
     ctx.lineTo(22, 0);
     ctx.stroke();
 
     // Shimmering magical glass core
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = isSolar ? '#fff9db' : '#e0f7fa';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(-20, 0);
     ctx.lineTo(20, 0);
     ctx.stroke();
 
-    // Golden end caps
-    ctx.fillStyle = '#fdcb6e';
+    // Ornate end caps
+    ctx.fillStyle = frameColor;
     ctx.beginPath();
-    ctx.arc(-22, 0, 3.5, 0, Math.PI * 2);
-    ctx.arc(22, 0, 3.5, 0, Math.PI * 2);
+    ctx.arc(-22, 0, 4, 0, Math.PI * 2);
+    ctx.arc(22, 0, 4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
