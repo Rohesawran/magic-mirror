@@ -135,6 +135,7 @@ const LEVELS = [
 ];
 
 let currentLevelIndex = 0;
+let unlockedLevel = 0;
 let playerMirrors = [];
 let beamPath = [];
 let collectedStars = new Set();
@@ -197,9 +198,14 @@ function initLevelButtons() {
   levelButtonsEl.innerHTML = '';
   LEVELS.forEach((_, idx) => {
     const btn = document.createElement('button');
+    const isLocked = idx > unlockedLevel;
     btn.className = 'level-btn' + (idx === currentLevelIndex ? ' active' : '');
-    btn.textContent = idx + 1;
-    btn.addEventListener('click', () => loadLevel(idx));
+    btn.textContent = isLocked ? `🔒 ${idx + 1}` : `${idx + 1}`;
+    btn.disabled = isLocked;
+    if (isLocked) btn.style.opacity = '0.45';
+    btn.addEventListener('click', () => {
+      if (!isLocked) loadLevel(idx);
+    });
     levelButtonsEl.appendChild(btn);
   });
 }
@@ -391,6 +397,11 @@ function updateBeam() {
 
   if (hitPortal && !levelWon) {
     levelWon = true;
+    if (currentLevelIndex + 1 > unlockedLevel && currentLevelIndex + 1 < LEVELS.length) {
+      unlockedLevel = currentLevelIndex + 1;
+      initLevelButtons();
+      initHomeLevelGrid();
+    }
     playTone(523.25, 0.12, 'triangle', 0.15);
     setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.15), 90);
     setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.15), 180);
@@ -1326,10 +1337,14 @@ function initHomeLevelGrid() {
   homeLevelGrid.innerHTML = '';
   LEVELS.forEach((lvl, idx) => {
     const btn = document.createElement('button');
+    const isLocked = idx > unlockedLevel;
     btn.className = 'level-btn';
-    btn.textContent = `${idx + 1}`;
-    btn.title = lvl.name;
+    btn.textContent = isLocked ? `🔒 ${idx + 1}` : `${idx + 1}`;
+    btn.title = isLocked ? 'Complete previous level to unlock' : lvl.name;
+    btn.disabled = isLocked;
+    if (isLocked) btn.style.opacity = '0.45';
     btn.addEventListener('click', () => {
+      if (isLocked) return;
       playTone(440, 0.08, 'triangle', 0.12);
       showGame(idx);
     });
