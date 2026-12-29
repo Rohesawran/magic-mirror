@@ -335,6 +335,23 @@ canvas.addEventListener('click', (e) => {
   const { gx, gy } = getGridCoords(e);
   if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
 
+  // Core Magic Mirror mechanic: clicking a collectible conjures an identical duplicate at the mirrored position
+  const items = LEVELS[currentLevelIndex].collectibles || [];
+  const clickedItemIdx = items.findIndex((item, idx) => !collectedItems.has(idx) && item.x === gx && item.y === gy);
+  if (clickedItemIdx !== -1) {
+    const original = items[clickedItemIdx];
+    const mirrorX = COLS - 1 - original.x;
+    const mirrorY = original.y;
+    const alreadyExists = items.some(it => it.x === mirrorX && it.y === mirrorY && it.type === original.type);
+    if (!alreadyExists && !isWall(mirrorX, mirrorY)) {
+      items.push({ x: mirrorX, y: mirrorY, type: original.type, mirrored: true });
+      playTone(587.33, 0.12, 'triangle', 0.15);
+      spawnParticles(gx * TILE + TILE / 2, gy * TILE + TILE / 2, '#a29bfe');
+      spawnParticles(mirrorX * TILE + TILE / 2, mirrorY * TILE + TILE / 2, '#fdcb6e');
+    }
+    return;
+  }
+
   const existingPlayerMirror = playerMirrors.find(m => m.x === gx && m.y === gy);
   if (existingPlayerMirror) {
     const idx = ANGLES.indexOf(existingPlayerMirror.angle);
@@ -418,6 +435,17 @@ function drawBackground() {
   ctx.setLineDash([8, 10]);
   ctx.beginPath();
   ctx.arc(0, 0, 145, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle vertical Magic Mirror symmetry axis
+  ctx.save();
+  ctx.strokeStyle = 'rgba(162, 155, 254, 0.18)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 8]);
+  ctx.beginPath();
+  ctx.moveTo(canvas.width / 2, 0);
+  ctx.lineTo(canvas.width / 2, canvas.height);
   ctx.stroke();
   ctx.restore();
 }
