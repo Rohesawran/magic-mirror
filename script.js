@@ -472,6 +472,7 @@ canvas.addEventListener('click', (e) => {
         return;
       }
       items.push({ x: validPos.x, y: validPos.y, type: sel.type, mirrored: true });
+      score += 25;
       mirrorActivationAnim = 1.0;
       playTone(587.33, 0.12, 'triangle', 0.15);
       spawnParticles(sel.x * TILE + TILE / 2, sel.y * TILE + TILE / 2, '#a29bfe');
