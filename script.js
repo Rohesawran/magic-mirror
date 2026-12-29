@@ -1,0 +1,651 @@
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const levelDisplay = document.getElementById('level-display');
+const mirrorsDisplay = document.getElementById('mirrors-display');
+const starsDisplay = document.getElementById('stars-display');
+const levelButtonsEl = document.getElementById('level-buttons');
+const winOverlay = document.getElementById('win-overlay');
+const winMessage = document.getElementById('win-message');
+const nextLevelBtn = document.getElementById('next-level-btn');
+const replayBtn = document.getElementById('replay-btn');
+const resetBtn = document.getElementById('reset-btn');
+const muteBtn = document.getElementById('mute-btn');
+
+const COLS = 12;
+const ROWS = 9;
+const TILE = 60; // 12 * 60 = 720, 9 * 60 = 540
+
+// Mirror angles in degrees (0 = horizontal '-', 45 = '/', 90 = '|', 135 = '\')
+const ANGLES = [0, 45, 90, 135];
+
+// Levels definition
+const LEVELS = [
+  {
+    name: 'First Reflection',
+    maxMirrors: 2,
+    emitter: { x: 1, y: 4, dir: { x: 1, y: 0 } },
+    portal: { x: 10, y: 1 },
+    walls: [
+      { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }
+    ],
+    stars: [{ x: 10, y: 4 }],
+    fixedMirrors: []
+  },
+  {
+    name: 'Around the Ruin',
+    maxMirrors: 3,
+    emitter: { x: 1, y: 7, dir: { x: 1, y: 0 } },
+    portal: { x: 10, y: 7 },
+    walls: [
+      { x: 5, y: 5 }, { x: 5, y: 6 }, { x: 5, y: 7 }, { x: 5, y: 8 },
+      { x: 6, y: 5 }
+    ],
+    stars: [{ x: 3, y: 2 }, { x: 8, y: 2 }],
+    fixedMirrors: []
+  },
+  {
+    name: 'Crystal Corridor',
+    maxMirrors: 4,
+    emitter: { x: 0, y: 1, dir: { x: 1, y: 0 } },
+    portal: { x: 11, y: 7 },
+    walls: [
+      { x: 4, y: 0 }, { x: 4, y: 1 }, { x: 4, y: 2 },
+      { x: 7, y: 5 }, { x: 7, y: 6 }, { x: 7, y: 7 }, { x: 7, y: 8 }
+    ],
+    stars: [{ x: 2, y: 6 }, { x: 9, y: 2 }],
+    fixedMirrors: [
+      { x: 2, y: 1, angle: 135, fixed: true }
+    ]
+  },
+  {
+    name: 'The Zigzag',
+    maxMirrors: 4,
+    emitter: { x: 1, y: 1, dir: { x: 0, y: 1 } },
+    portal: { x: 10, y: 1 },
+    walls: [
+      { x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 3, y: 4 },
+      { x: 6, y: 4 }, { x: 6, y: 5 }, { x: 6, y: 6 }, { x: 6, y: 7 }, { x: 6, y: 8 },
+      { x: 8, y: 0 }, { x: 8, y: 1 }, { x: 8, y: 2 }, { x: 8, y: 3 }
+    ],
+    stars: [{ x: 1, y: 7 }, { x: 5, y: 2 }, { x: 10, y: 6 }],
+    fixedMirrors: []
+  },
+  {
+    name: 'Arcane Sanctum',
+    maxMirrors: 5,
+    emitter: { x: 0, y: 4, dir: { x: 1, y: 0 } },
+    portal: { x: 11, y: 4 },
+    walls: [
+      { x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }, { x: 5, y: 6 },
+      { x: 6, y: 2 }, { x: 6, y: 6 },
+      { x: 3, y: 4 }, { x: 8, y: 4 }
+    ],
+    stars: [{ x: 2, y: 1 }, { x: 6, y: 0 }, { x: 9, y: 7 }],
+    fixedMirrors: []
+  }
+];
+
+let currentLevelIndex = 0;
+let playerMirrors = [];
+let beamPath = [];
+let collectedStars = new Set();
+let levelWon = false;
+let isMuted = false;
+let animTime = 0;
+let particles = [];
+let fireflies = Array.from({ length: 34 }, () => ({
+  x: Math.random() * canvas.width,
+  y: Math.random() * canvas.height,
+  r: 1.2 + Math.random() * 2.2,
+  speedX: (Math.random() - 0.5) * 0.35,
+  speedY: -0.15 - Math.random() * 0.35,
+  phase: Math.random() * Math.PI * 2,
+  color: Math.random() > 0.45 ? '253, 203, 110' : '162, 155, 254' // Gold & Purple motes
+}));
+
+// Simple Web Audio API synthesizer for feedback
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playTone(freq, duration = 0.08, type = 'sine', volume = 0.12) {
+  if (isMuted) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function initLevelButtons() {
+  levelButtonsEl.innerHTML = '';
+  LEVELS.forEach((_, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn' + (idx === currentLevelIndex ? ' active' : '');
+    btn.textContent = idx + 1;
+    btn.addEventListener('click', () => loadLevel(idx));
+    levelButtonsEl.appendChild(btn);
+  });
+}
+
+function loadLevel(index) {
+  currentLevelIndex = index;
+  playerMirrors = [];
+  levelWon = false;
+  winOverlay.classList.add('hidden');
+  initLevelButtons();
+  updateBeam();
+  updateHUD();
+}
+
+function updateHUD() {
+  const level = LEVELS[currentLevelIndex];
+  levelDisplay.textContent = `${currentLevelIndex + 1} / ${LEVELS.length}`;
+  const remaining = level.maxMirrors - playerMirrors.length;
+  mirrorsDisplay.textContent = `${remaining} left`;
+  starsDisplay.textContent = `${collectedStars.size} / ${level.stars.length}`;
+}
+
+function getAllMirrors() {
+  const level = LEVELS[currentLevelIndex];
+  return [...level.fixedMirrors, ...playerMirrors];
+}
+
+function isWall(gx, gy) {
+  return LEVELS[currentLevelIndex].walls.some(w => w.x === gx && w.y === gy);
+}
+
+function getMirrorAt(gx, gy) {
+  return getAllMirrors().find(m => m.x === gx && m.y === gy);
+}
+
+function isOccupied(gx, gy) {
+  const level = LEVELS[currentLevelIndex];
+  if (level.emitter.x === gx && level.emitter.y === gy) return true;
+  if (level.portal.x === gx && level.portal.y === gy) return true;
+  if (isWall(gx, gy)) return true;
+  if (getMirrorAt(gx, gy)) return true;
+  return false;
+}
+
+// Raycast beam through the grid
+function updateBeam() {
+  const level = LEVELS[currentLevelIndex];
+  beamPath = [];
+  collectedStars.clear();
+
+  let cx = level.emitter.x;
+  let cy = level.emitter.y;
+  let dx = level.emitter.dir.x;
+  let dy = level.emitter.dir.y;
+
+  beamPath.push({ x: cx * TILE + TILE / 2, y: cy * TILE + TILE / 2 });
+
+  const maxSteps = 60;
+  let hitPortal = false;
+
+  for (let step = 0; step < maxSteps; step++) {
+    cx += dx;
+    cy += dy;
+
+    // Out of bounds
+    if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) {
+      beamPath.push({
+        x: (cx - dx * 0.5) * TILE + TILE / 2,
+        y: (cy - dy * 0.5) * TILE + TILE / 2
+      });
+      break;
+    }
+
+    const px = cx * TILE + TILE / 2;
+    const py = cy * TILE + TILE / 2;
+
+    // Hit wall
+    if (isWall(cx, cy)) {
+      beamPath.push({ x: px - dx * (TILE / 2), y: py - dy * (TILE / 2) });
+      break;
+    }
+
+    beamPath.push({ x: px, y: py });
+
+    // Collect star
+    level.stars.forEach((s, idx) => {
+      if (s.x === cx && s.y === cy) {
+        collectedStars.add(idx);
+      }
+    });
+
+    // Hit portal
+    if (level.portal.x === cx && level.portal.y === cy) {
+      hitPortal = true;
+      break;
+    }
+
+    // Hit mirror
+    const mirror = getMirrorAt(cx, cy);
+    if (mirror) {
+      const reflected = reflectDirection(dx, dy, mirror.angle);
+      if (!reflected) {
+        // Beam absorbed by mirror back/edge
+        break;
+      }
+      dx = reflected.x;
+      dy = reflected.y;
+    }
+  }
+
+  if (hitPortal && !levelWon) {
+    levelWon = true;
+    playTone(523.25, 0.12, 'triangle', 0.15);
+    setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.15), 90);
+    setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.15), 180);
+
+    const allStars = collectedStars.size === level.stars.length;
+    winMessage.textContent = allStars
+      ? 'Perfect! You collected all stars and reached the portal!'
+      : `Portal reached! (${collectedStars.size}/${level.stars.length} stars collected)`;
+
+    nextLevelBtn.style.display = currentLevelIndex < LEVELS.length - 1 ? 'inline-block' : 'none';
+    winOverlay.classList.remove('hidden');
+  }
+
+  updateHUD();
+}
+
+function reflectDirection(dx, dy, angle) {
+  // 45 deg = '/' mirror: (1,0)->(0,-1), (-1,0)->(0,1), (0,1)->(-1,0), (0,-1)->(1,0)
+  if (angle === 45) {
+    return { x: -dy, y: -dx };
+  }
+  // 135 deg = '\' mirror: (1,0)->(0,1), (-1,0)->(0,-1), (0,1)->(1,0), (0,-1)->(-1,0)
+  if (angle === 135) {
+    return { x: dy, y: dx };
+  }
+  // 0 deg = '-' horizontal: reflects vertical beams straight back, passes or blocks horizontal
+  if (angle === 0) {
+    if (dy !== 0) return { x: dx, y: -dy };
+    return null;
+  }
+  // 90 deg = '|' vertical: reflects horizontal beams straight back
+  if (angle === 90) {
+    if (dx !== 0) return { x: -dx, y: dy };
+    return null;
+  }
+  return null;
+}
+
+// Mouse interaction
+function getGridCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const x = (e.clientX - rect.left) * scaleX;
+  const y = (e.clientY - rect.top) * scaleY;
+  return {
+    gx: Math.floor(x / TILE),
+    gy: Math.floor(y / TILE)
+  };
+}
+
+canvas.addEventListener('click', (e) => {
+  if (levelWon) return;
+  const { gx, gy } = getGridCoords(e);
+  if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
+
+  const existingPlayerMirror = playerMirrors.find(m => m.x === gx && m.y === gy);
+  if (existingPlayerMirror) {
+    const idx = ANGLES.indexOf(existingPlayerMirror.angle);
+    existingPlayerMirror.angle = ANGLES[(idx + 1) % ANGLES.length];
+    playTone(440, 0.06, 'sine', 0.1);
+    spawnParticles(gx * TILE + TILE / 2, gy * TILE + TILE / 2, '#a29bfe');
+    updateBeam();
+    return;
+  }
+
+  // Place new mirror if tile is free and mirrors remain
+  const level = LEVELS[currentLevelIndex];
+  if (!isOccupied(gx, gy) && playerMirrors.length < level.maxMirrors) {
+    playerMirrors.push({ x: gx, y: gy, angle: 45, fixed: false });
+    playTone(330, 0.07, 'sine', 0.1);
+    spawnParticles(gx * TILE + TILE / 2, gy * TILE + TILE / 2, '#74b9ff');
+    updateBeam();
+  }
+});
+
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (levelWon) return;
+  const { gx, gy } = getGridCoords(e);
+  const idx = playerMirrors.findIndex(m => m.x === gx && m.y === gy);
+  if (idx !== -1) {
+    playerMirrors.splice(idx, 1);
+    playTone(220, 0.07, 'sine', 0.1);
+    updateBeam();
+  }
+});
+
+function spawnParticles(x, y, color) {
+  for (let i = 0; i < 8; i++) {
+    const angle = (Math.PI * 2 * i) / 8;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * 1.8,
+      vy: Math.sin(angle) * 1.8,
+      life: 1,
+      color
+    });
+  }
+}
+
+// Rendering
+function drawBackground() {
+  // Mystical purple & deep blue castle chamber gradient
+  const grad = ctx.createRadialGradient(
+    canvas.width / 2, canvas.height / 2, 30,
+    canvas.width / 2, canvas.height / 2, canvas.width * 0.78
+  );
+  grad.addColorStop(0, '#221847');
+  grad.addColorStop(0.55, '#121330');
+  grad.addColorStop(1, '#08091a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Enchanted castle stone arches along the top
+  ctx.save();
+  ctx.strokeStyle = 'rgba(253, 203, 110, 0.14)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < canvas.width; x += 120) {
+    ctx.beginPath();
+    ctx.arc(x + 60, 0, 56, 0, Math.PI);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Glowing golden & purple arcane floor circle
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(animTime * 0.05);
+  ctx.strokeStyle = 'rgba(162, 155, 254, 0.12)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 190, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(253, 203, 110, 0.12)';
+  ctx.setLineDash([8, 10]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 145, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFireflies() {
+  fireflies.forEach(f => {
+    f.x += f.speedX;
+    f.y += f.speedY;
+    if (f.x < 0) f.x = canvas.width;
+    if (f.x > canvas.width) f.x = 0;
+    if (f.y < 0) f.y = canvas.height;
+    if (f.y > canvas.height) f.y = 0;
+
+    const glow = 0.35 + 0.65 * Math.abs(Math.sin(animTime * 2 + f.phase));
+    ctx.save();
+    ctx.fillStyle = `rgba(${f.color}, ${glow})`;
+    ctx.shadowColor = `rgb(${f.color})`;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(162, 155, 254, 0.06)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= COLS; x++) {
+    ctx.beginPath();
+    ctx.moveTo(x * TILE, 0);
+    ctx.lineTo(x * TILE, canvas.height);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= ROWS; y++) {
+    ctx.beginPath();
+    ctx.moveTo(0, y * TILE);
+    ctx.lineTo(canvas.width, y * TILE);
+    ctx.stroke();
+  }
+}
+
+function drawWalls() {
+  const walls = LEVELS[currentLevelIndex].walls;
+  walls.forEach(w => {
+    const x = w.x * TILE + 4;
+    const y = w.y * TILE + 4;
+    const size = TILE - 8;
+
+    // Ancient mossy stone block
+    ctx.fillStyle = '#1e2738';
+    ctx.strokeStyle = '#3b4b6b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, size, size, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mossy top-left accent
+    ctx.fillStyle = 'rgba(85, 239, 196, 0.18)';
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 2, size * 0.45, 6, 4);
+    ctx.fill();
+
+    // Glowing rune dot in center
+    ctx.fillStyle = 'rgba(162, 155, 254, 0.25)';
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawEmitter() {
+  const e = LEVELS[currentLevelIndex].emitter;
+  const cx = e.x * TILE + TILE / 2;
+  const cy = e.y * TILE + TILE / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = '#6c5ce7';
+  ctx.shadowColor = '#a29bfe';
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(e.dir.x * 8, e.dir.y * 8, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawPortal() {
+  const p = LEVELS[currentLevelIndex].portal;
+  const cx = p.x * TILE + TILE / 2;
+  const cy = p.y * TILE + TILE / 2;
+  const pulse = Math.sin(animTime * 4) * 3;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = levelWon ? '#55efc4' : '#00cec9';
+  ctx.lineWidth = 4;
+  ctx.shadowColor = '#00cec9';
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.arc(0, 0, 18 + pulse, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(0, 206, 201, 0.25)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStars() {
+  const stars = LEVELS[currentLevelIndex].stars;
+  stars.forEach((s, idx) => {
+    const cx = s.x * TILE + TILE / 2;
+    const cy = s.y * TILE + TILE / 2;
+    const collected = collectedStars.has(idx);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(animTime * 1.5);
+    ctx.fillStyle = collected ? '#ffeaa7' : 'rgba(253, 203, 110, 0.35)';
+    ctx.strokeStyle = '#fdcb6e';
+    ctx.lineWidth = 2;
+    if (collected) {
+      ctx.shadowColor = '#fdcb6e';
+      ctx.shadowBlur = 14;
+    }
+
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const outer = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+      const inner = outer + Math.PI / 5;
+      ctx.lineTo(Math.cos(outer) * 14, Math.sin(outer) * 14);
+      ctx.lineTo(Math.cos(inner) * 6, Math.sin(inner) * 6);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawMirrors() {
+  getAllMirrors().forEach(m => {
+    const cx = m.x * TILE + TILE / 2;
+    const cy = m.y * TILE + TILE / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((-m.angle * Math.PI) / 180);
+
+    // Ornate gold/blue frame
+    ctx.strokeStyle = m.fixed ? '#fdcb6e' : '#74b9ff';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = m.fixed ? '#fdcb6e' : '#a29bfe';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(22, 0);
+    ctx.stroke();
+
+    // Shimmering magical glass core
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(20, 0);
+    ctx.stroke();
+
+    // Golden end caps
+    ctx.fillStyle = '#fdcb6e';
+    ctx.beginPath();
+    ctx.arc(-22, 0, 3.5, 0, Math.PI * 2);
+    ctx.arc(22, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  });
+}
+
+function drawBeam() {
+  if (beamPath.length < 2) return;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Outer glow
+  ctx.strokeStyle = 'rgba(162, 155, 254, 0.45)';
+  ctx.lineWidth = 10;
+  ctx.shadowColor = '#a29bfe';
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.moveTo(beamPath[0].x, beamPath[0].y);
+  for (let i = 1; i < beamPath.length; i++) {
+    ctx.lineTo(beamPath[i].x, beamPath[i].y);
+  }
+  ctx.stroke();
+
+  // Inner bright core
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(beamPath[0].x, beamPath[0].y);
+  for (let i = 1; i < beamPath.length; i++) {
+    ctx.lineTo(beamPath[i].x, beamPath[i].y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.04;
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function render(timestamp) {
+  animTime = timestamp / 1000;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawBackground();
+  drawFireflies();
+  drawGrid();
+  drawWalls();
+  drawStars();
+  drawPortal();
+  drawBeam();
+  drawEmitter();
+  drawMirrors();
+  drawParticles();
+
+  requestAnimationFrame(render);
+}
+
+// Button listeners
+nextLevelBtn.addEventListener('click', () => {
+  if (currentLevelIndex < LEVELS.length - 1) {
+    loadLevel(currentLevelIndex + 1);
+  }
+});
+
+replayBtn.addEventListener('click', () => loadLevel(currentLevelIndex));
+resetBtn.addEventListener('click', () => loadLevel(currentLevelIndex));
+
+muteBtn.addEventListener('click', () => {
+  isMuted = !isMuted;
+  muteBtn.textContent = isMuted ? '🔇 Sound: Off' : '🔊 Sound: On';
+});
+
+// Start game
+loadLevel(0);
+requestAnimationFrame(render);

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magic Mirror — 2D Light Reflection Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="game-header">
+      <div class="title-group">
+        <h1>✨ Magic Mirror</h1>
+        <p class="subtitle">Guide the arcane beam to the portal using mirrors</p>
+      </div>
+      <div class="hud">
+        <div class="stat-box">
+          <span class="stat-label">Level</span>
+          <span id="level-display" class="stat-value">1 / 5</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Mirrors</span>
+          <span id="mirrors-display" class="stat-value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Stars</span>
+          <span id="stars-display" class="stat-value">0 / 0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="game-main">
+      <div class="canvas-wrapper">
+        <canvas id="gameCanvas" width="720" height="540"></canvas>
+        <div id="win-overlay" class="overlay hidden">
+          <div class="overlay-card">
+            <h2>🌟 Level Complete!</h2>
+            <p id="win-message">The arcane beam reached the portal!</p>
+            <div class="overlay-actions">
+              <button id="next-level-btn" class="btn btn-primary">Next Level →</button>
+              <button id="replay-btn" class="btn btn-secondary">Replay</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="controls-panel">
+        <div class="panel-section">
+          <h3>Controls</h3>
+          <ul class="instructions">
+            <li><strong>Left Click</strong> empty tile: Place mirror</li>
+            <li><strong>Left Click</strong> mirror: Rotate 45°</li>
+            <li><strong>Right Click</strong> mirror: Remove mirror</li>
+          </ul>
+        </div>
+
+        <div class="panel-section">
+          <h3>Levels</h3>
+          <div id="level-buttons" class="level-grid"></div>
+        </div>
+
+        <div class="panel-section actions-section">
+          <button id="reset-btn" class="btn btn-secondary full-width">↺ Reset Level</button>
+          <button id="mute-btn" class="btn btn-secondary full-width">🔊 Sound: On</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
