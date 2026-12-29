@@ -179,8 +179,29 @@ let fireflies = Array.from({ length: 34 }, () => ({
   color: Math.random() > 0.45 ? '253, 203, 110' : '162, 155, 254' // Gold & Purple motes
 }));
 
-// Simple Web Audio API synthesizer for feedback
+// Simple Web Audio API synthesizer for feedback & ambient fantasy music
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let musicInterval = null;
+const FANTASY_NOTES = [261.63, 329.63, 392.0, 493.88, 523.25, 392.0, 329.63, 293.66];
+let musicStep = 0;
+
+function startMusic() {
+  if (musicInterval || isMuted) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  musicInterval = setInterval(() => {
+    if (isMuted) return;
+    const freq = FANTASY_NOTES[musicStep % FANTASY_NOTES.length];
+    playTone(freq, 0.45, 'sine', 0.035);
+    musicStep++;
+  }, 550);
+}
+
+function stopMusic() {
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
 
 function playTone(freq, duration = 0.08, type = 'sine', volume = 0.12) {
   if (isMuted) return;
@@ -611,6 +632,7 @@ canvas.addEventListener('contextmenu', (e) => {
 });
 
 function spawnParticles(x, y, color) {
+  if (particles.length > 80) particles.splice(0, particles.length - 80);
   for (let i = 0; i < 8; i++) {
     const angle = (Math.PI * 2 * i) / 8;
     particles.push({
@@ -1392,6 +1414,11 @@ function toggleSound() {
   const label = isMuted ? '🔇 Sound: Off' : '🔊 Sound: On';
   muteBtn.textContent = label;
   homeSoundBtn.textContent = label;
+  if (isMuted) {
+    stopMusic();
+  } else {
+    startMusic();
+  }
 }
 
 function showGame(levelIdx = currentLevelIndex) {
@@ -1429,6 +1456,7 @@ function initHomeLevelGrid() {
 
 // Home screen listeners
 homePlayBtn.addEventListener('click', () => {
+  startMusic();
   playTone(523.25, 0.1, 'triangle', 0.12);
   showGame(0);
 });
