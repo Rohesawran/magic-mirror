@@ -84,6 +84,10 @@ const LEVELS = [
       { x: 3, y: 7, angle: 45, fixed: true, variant: 'solar' },
       { x: 3, y: 2, angle: 135, fixed: true, variant: 'celestial' },
       { x: 8, y: 2, angle: 45, fixed: true, variant: 'solar' }
+    ],
+    hazards: [
+      { baseX: 9, baseY: 3, dx: 0, dy: 2, speed: 1.6 },
+      { baseX: 8, baseY: 6, dx: 1.5, dy: 0, speed: 1.4 }
     ]
   },
   {
@@ -268,9 +272,19 @@ function getMirrorAt(gx, gy) {
   return getAllMirrors().find(m => m.x === gx && m.y === gy);
 }
 
+function isHazardAt(gx, gy) {
+  const hazards = LEVELS[currentLevelIndex].hazards || [];
+  return hazards.some(h => {
+    const hx = h.baseX + Math.sin(animTime * h.speed) * h.dx;
+    const hy = h.baseY + Math.sin(animTime * h.speed) * h.dy;
+    return Math.hypot(hx - gx, hy - gy) < 0.75;
+  });
+}
+
 function isRestrictedForObject(gx, gy) {
   if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return true;
   if (isOccupied(gx, gy)) return true;
+  if (isHazardAt(gx, gy)) return true;
   const items = LEVELS[currentLevelIndex].collectibles || [];
   const hasItem = items.some((it, idx) => !collectedItems.has(idx) && it.x === gx && it.y === gy);
   if (hasItem) return true;
@@ -1145,6 +1159,40 @@ function drawCollectibles() {
   }
 }
 
+function drawHazards() {
+  const hazards = LEVELS[currentLevelIndex].hazards || [];
+  hazards.forEach((h, idx) => {
+    const hx = (h.baseX + Math.sin(animTime * h.speed) * h.dx) * TILE + TILE / 2;
+    const hy = (h.baseY + Math.sin(animTime * h.speed) * h.dy) * TILE + TILE / 2;
+
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(animTime * 3 + idx);
+
+    ctx.fillStyle = 'rgba(214, 48, 49, 0.35)';
+    ctx.strokeStyle = '#ff7675';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#d63031';
+    ctx.shadowBlur = 16;
+
+    // Rotating arcane hazard diamond
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(18, 0);
+    ctx.lineTo(0, 18);
+    ctx.lineTo(-18, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fab1a0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
 function drawPlayer() {
   const bob = player.isMoving ? Math.sin(animTime * 14) * 3 : Math.sin(animTime * 3) * 1.5;
 
@@ -1206,6 +1254,7 @@ function render(timestamp) {
   drawBeam();
   drawEmitter();
   drawMirrors();
+  drawHazards();
   drawPlayer();
   drawParticles();
 
