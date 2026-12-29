@@ -11,6 +11,7 @@ const winOverlay = document.getElementById('win-overlay');
 const winMessage = document.getElementById('win-message');
 const nextLevelBtn = document.getElementById('next-level-btn');
 const replayBtn = document.getElementById('replay-btn');
+const overlayHomeBtn = document.getElementById('overlay-home-btn');
 const resetBtn = document.getElementById('reset-btn');
 const muteBtn = document.getElementById('mute-btn');
 const homeBtn = document.getElementById('home-btn');
@@ -230,6 +231,23 @@ function loadLevel(index) {
   initLevelButtons();
   updateBeam();
   updateHUD();
+
+  // Win condition: all target platforms completed
+  if (targets.length > 0 && completedTargets.size === targets.length && !levelWon) {
+    levelWon = true;
+    if (currentLevelIndex + 1 > unlockedLevel && currentLevelIndex + 1 < LEVELS.length) {
+      unlockedLevel = currentLevelIndex + 1;
+      initLevelButtons();
+      initHomeLevelGrid();
+    }
+    playTone(523.25, 0.12, 'triangle', 0.15);
+    setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.15), 90);
+    setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.15), 180);
+    winOverlay.querySelector('h2').textContent = '🌟 Victory!';
+    winMessage.textContent = `All ${targets.length} targets completed! Score: ${score}`;
+    nextLevelBtn.style.display = currentLevelIndex < LEVELS.length - 1 ? 'inline-block' : 'none';
+    winOverlay.classList.remove('hidden');
+  }
 }
 
 function updateHUD() {
@@ -274,6 +292,23 @@ function validateTargets() {
     }
   });
   updateHUD();
+
+  // Win condition: all target platforms completed
+  if (targets.length > 0 && completedTargets.size === targets.length && !levelWon) {
+    levelWon = true;
+    if (currentLevelIndex + 1 > unlockedLevel && currentLevelIndex + 1 < LEVELS.length) {
+      unlockedLevel = currentLevelIndex + 1;
+      initLevelButtons();
+      initHomeLevelGrid();
+    }
+    playTone(523.25, 0.12, 'triangle', 0.15);
+    setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.15), 90);
+    setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.15), 180);
+    winOverlay.querySelector('h2').textContent = '🌟 Victory!';
+    winMessage.textContent = `All ${targets.length} targets completed! Score: ${score}`;
+    nextLevelBtn.style.display = currentLevelIndex < LEVELS.length - 1 ? 'inline-block' : 'none';
+    winOverlay.classList.remove('hidden');
+  }
 }
 
 function getAllMirrors() {
@@ -423,6 +458,23 @@ function updateBeam() {
   }
 
   updateHUD();
+
+  // Win condition: all target platforms completed
+  if (targets.length > 0 && completedTargets.size === targets.length && !levelWon) {
+    levelWon = true;
+    if (currentLevelIndex + 1 > unlockedLevel && currentLevelIndex + 1 < LEVELS.length) {
+      unlockedLevel = currentLevelIndex + 1;
+      initLevelButtons();
+      initHomeLevelGrid();
+    }
+    playTone(523.25, 0.12, 'triangle', 0.15);
+    setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.15), 90);
+    setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.15), 180);
+    winOverlay.querySelector('h2').textContent = '🌟 Victory!';
+    winMessage.textContent = `All ${targets.length} targets completed! Score: ${score}`;
+    nextLevelBtn.style.display = currentLevelIndex < LEVELS.length - 1 ? 'inline-block' : 'none';
+    winOverlay.classList.remove('hidden');
+  }
 }
 
 function reflectDirection(dx, dy, angle) {
@@ -1296,8 +1348,8 @@ function render(timestamp) {
       if (timeRemaining === 0) {
         levelWon = true;
         playTone(140, 0.3, 'sawtooth', 0.15);
-        winOverlay.querySelector('h2').textContent = "⏳ Time's Up!";
-        winMessage.textContent = 'The arcane timer ran out. Try again!';
+        winOverlay.querySelector('h2').textContent = '💀 Game Over';
+        winMessage.textContent = 'Time expired! Try again.';
         nextLevelBtn.style.display = 'none';
         winOverlay.classList.remove('hidden');
       }
@@ -1332,6 +1384,7 @@ nextLevelBtn.addEventListener('click', () => {
 });
 
 replayBtn.addEventListener('click', () => loadLevel(currentLevelIndex));
+overlayHomeBtn.addEventListener('click', showHome);
 resetBtn.addEventListener('click', () => loadLevel(currentLevelIndex));
 
 function toggleSound() {
