@@ -107,7 +107,21 @@ let collectedStars = new Set();
 let levelWon = false;
 let isMuted = false;
 let animTime = 0;
+let lastTime = 0;
 let particles = [];
+
+// Player character
+const player = {
+  x: 90,
+  y: 270,
+  radius: 16,
+  speed: 200, // pixels per second
+  facingX: 1,
+  facingY: 0,
+  isMoving: false
+};
+
+const keys = {};
 let fireflies = Array.from({ length: 34 }, () => ({
   x: Math.random() * canvas.width,
   y: Math.random() * canvas.height,
@@ -627,8 +641,86 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+function updatePlayer(dt) {
+  let moveX = 0;
+  let moveY = 0;
+
+  if (keys['ArrowLeft'] || keys['a'] || keys['A']) moveX -= 1;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) moveX += 1;
+  if (keys['ArrowUp'] || keys['w'] || keys['W']) moveY -= 1;
+  if (keys['ArrowDown'] || keys['s'] || keys['S']) moveY += 1;
+
+  player.isMoving = moveX !== 0 || moveY !== 0;
+
+  if (player.isMoving) {
+    const len = Math.hypot(moveX, moveY);
+    moveX /= len;
+    moveY /= len;
+    player.facingX = moveX;
+    player.facingY = moveY;
+
+    const nextX = player.x + moveX * player.speed * dt;
+    const nextY = player.y + moveY * player.speed * dt;
+
+    // Arena boundary collision
+    const minX = player.radius;
+    const maxX = canvas.width - player.radius;
+    const minY = player.radius;
+    const maxY = canvas.height - player.radius;
+
+    player.x = Math.max(minX, Math.min(maxX, nextX));
+    player.y = Math.max(minY, Math.min(maxY, nextY));
+  }
+}
+
+function drawPlayer() {
+  const bob = player.isMoving ? Math.sin(animTime * 14) * 3 : Math.sin(animTime * 3) * 1.5;
+
+  ctx.save();
+  ctx.translate(player.x, player.y + bob);
+
+  // Soft arcane shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, 16 - bob, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cloak / body
+  ctx.fillStyle = '#6c5ce7';
+  ctx.strokeStyle = '#fdcb6e';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#a29bfe';
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(0, 2, player.radius - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Wizard hood / head
+  ctx.fillStyle = '#a29bfe';
+  ctx.beginPath();
+  ctx.arc(0, -6, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing eyes facing movement direction
+  ctx.fillStyle = '#fdcb6e';
+  ctx.beginPath();
+  ctx.arc(player.facingX * 4 - 2, -6 + player.facingY * 2, 1.8, 0, Math.PI * 2);
+  ctx.arc(player.facingX * 4 + 2, -6 + player.facingY * 2, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function render(timestamp) {
+  const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.05) : 0;
+  lastTime = timestamp;
   animTime = timestamp / 1000;
+
+  if (homeScreen.classList.contains('hidden')) {
+    updatePlayer(dt);
+  }
+
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   drawBackground();
@@ -640,6 +732,7 @@ function render(timestamp) {
   drawBeam();
   drawEmitter();
   drawMirrors();
+  drawPlayer();
   drawParticles();
 
   requestAnimationFrame(render);
@@ -723,6 +816,7 @@ homeBtn.addEventListener('click', showHome);
 
 // Keyboard input handling
 window.addEventListener('keydown', (e) => {
+  keys[e.key] = true;
   if (homeScreen.classList.contains('hidden')) {
     if (e.key === 'r' || e.key === 'R') {
       loadLevel(currentLevelIndex);
@@ -734,6 +828,10 @@ window.addEventListener('keydown', (e) => {
       loadLevel(Number(e.key) - 1);
     }
   }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.key] = false;
 });
 
 // Start game
