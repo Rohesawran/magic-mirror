@@ -65,10 +65,26 @@ const LEVELS = [
     portal: { x: 10, y: 7 },
     walls: [
       { x: 5, y: 5 }, { x: 5, y: 6 }, { x: 5, y: 7 }, { x: 5, y: 8 },
-      { x: 6, y: 5 }
+      { x: 6, y: 5 }, { x: 5, y: 1 }, { x: 6, y: 1 }, { x: 6, y: 2 }
     ],
     stars: [{ x: 3, y: 2 }, { x: 8, y: 2 }],
-    fixedMirrors: []
+    collectibles: [
+      { x: 1, y: 1, type: 'crystal' },
+      { x: 2, y: 3, type: 'key' },
+      { x: 3, y: 6, type: 'treasure' },
+      { x: 4, y: 2, type: 'crystal' }
+    ],
+    targets: [
+      { x: 10, y: 1, requiredType: 'crystal' },
+      { x: 9, y: 3, requiredType: 'key' },
+      { x: 8, y: 6, requiredType: 'treasure' },
+      { x: 7, y: 2, requiredType: 'crystal' }
+    ],
+    fixedMirrors: [
+      { x: 3, y: 7, angle: 45, fixed: true, variant: 'solar' },
+      { x: 3, y: 2, angle: 135, fixed: true, variant: 'celestial' },
+      { x: 8, y: 2, angle: 45, fixed: true, variant: 'solar' }
+    ]
   },
   {
     name: 'Crystal Corridor',
