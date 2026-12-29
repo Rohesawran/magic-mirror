@@ -1,6 +1,12 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
+if (!ctx.roundRect) {
+  ctx.roundRect = function (x, y, w, h, r) {
+    this.rect(x, y, w, h);
+  };
+}
+
 const levelDisplay = document.getElementById('level-display');
 const mirrorsDisplay = document.getElementById('mirrors-display');
 const starsDisplay = document.getElementById('stars-display');
