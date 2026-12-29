@@ -37,23 +37,21 @@ const ANGLES = [0, 45, 90, 135];
 // Levels definition
 const LEVELS = [
   {
-    name: 'First Reflection',
+    name: 'Tutorial: Mirror Basics',
     maxMirrors: 2,
     emitter: { x: 1, y: 4, dir: { x: 1, y: 0 } },
     portal: { x: 10, y: 1 },
-    walls: [
-      { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }
-    ],
+    walls: [],
     stars: [{ x: 10, y: 4 }],
     collectibles: [
       { x: 2, y: 2, type: 'crystal' },
-      { x: 7, y: 6, type: 'key' },
-      { x: 9, y: 7, type: 'treasure' }
+      { x: 3, y: 6, type: 'key' },
+      { x: 1, y: 7, type: 'treasure' }
     ],
     targets: [
       { x: 9, y: 2, requiredType: 'crystal' },
-      { x: 4, y: 6, requiredType: 'key' },
-      { x: 2, y: 7, requiredType: 'treasure' }
+      { x: 8, y: 6, requiredType: 'key' },
+      { x: 10, y: 7, requiredType: 'treasure' }
     ],
     fixedMirrors: [
       { x: 3, y: 4, angle: 45, fixed: true, variant: 'solar' },
