@@ -114,6 +114,8 @@ let beamPath = [];
 let collectedStars = new Set();
 let collectedItems = new Set();
 let selectedItemIndex = null;
+let activeMirrorIndex = null;
+let mirrorActivationAnim = 0;
 let levelWon = false;
 let isMuted = false;
 let animTime = 0;
@@ -176,6 +178,8 @@ function loadLevel(index) {
   playerMirrors = [];
   collectedItems.clear();
   selectedItemIndex = null;
+  activeMirrorIndex = null;
+  mirrorActivationAnim = 0;
   levelWon = false;
   winOverlay.classList.add('hidden');
   initLevelButtons();
@@ -367,19 +371,36 @@ canvas.addEventListener('click', (e) => {
 
   // Core Magic Mirror mechanic:
   // 1st click selects & highlights an object + shows mirror preview
-  // 2nd click (or clicking the ghost preview) conjures the duplicate
+  // 2nd click (or clicking the ghost preview) conjures the duplicate if a mirror is activated
   const items = LEVELS[currentLevelIndex].collectibles || [];
   if (selectedItemIndex !== null && !collectedItems.has(selectedItemIndex)) {
     const sel = items[selectedItemIndex];
     const validPos = findValidMirrorPosition(COLS - 1 - sel.x, sel.y);
     if (validPos && ((gx === sel.x && gy === sel.y) || (gx === validPos.x && gy === validPos.y))) {
+      if (activeMirrorIndex === null) {
+        // Mirror not activated yet
+        playTone(180, 0.12, 'sawtooth', 0.08);
+        return;
+      }
       items.push({ x: validPos.x, y: validPos.y, type: sel.type, mirrored: true });
+      mirrorActivationAnim = 1.0;
       playTone(587.33, 0.12, 'triangle', 0.15);
       spawnParticles(sel.x * TILE + TILE / 2, sel.y * TILE + TILE / 2, '#a29bfe');
       spawnParticles(validPos.x * TILE + TILE / 2, validPos.y * TILE + TILE / 2, '#fdcb6e');
       selectedItemIndex = null;
       return;
     }
+  }
+
+  // Activate a mirror when clicked
+  const allMirrors = getAllMirrors();
+  const clickedMirrorIdx = allMirrors.findIndex(m => m.x === gx && m.y === gy);
+  if (clickedMirrorIdx !== -1 && allMirrors[clickedMirrorIdx].fixed) {
+    activeMirrorIndex = clickedMirrorIdx;
+    mirrorActivationAnim = 1.0;
+    playTone(523.25, 0.1, 'triangle', 0.14);
+    spawnParticles(gx * TILE + TILE / 2, gy * TILE + TILE / 2, '#fdcb6e');
+    return;
   }
 
   const clickedItemIdx = items.findIndex((item, idx) => !collectedItems.has(idx) && item.x === gx && item.y === gy);
@@ -714,20 +735,37 @@ function drawStars() {
 }
 
 function drawMirrors() {
+  if (mirrorActivationAnim > 0) {
+    mirrorActivationAnim = Math.max(0, mirrorActivationAnim - 0.025);
+  }
+
   getAllMirrors().forEach((m, index) => {
     const cx = m.x * TILE + TILE / 2;
     const cy = m.y * TILE + TILE / 2;
     const isSolar = m.variant === 'solar' || (m.fixed && index % 2 === 0);
+    const isActive = index === activeMirrorIndex;
     const frameColor = isSolar ? '#fdcb6e' : '#00cec9';
     const glowColor = isSolar ? '#f39c12' : '#a29bfe';
-    const pulse = 10 + Math.sin(animTime * 4 + index) * 4;
+    const pulse = (isActive ? 18 : 10) + Math.sin(animTime * 4 + index) * 4;
 
     ctx.save();
     ctx.translate(cx, cy);
 
+    // Expanding glowing activation shockwave
+    if (isActive && mirrorActivationAnim > 0) {
+      const waveRadius = 24 + (1 - mirrorActivationAnim) * 28;
+      ctx.strokeStyle = `rgba(253, 203, 110, ${mirrorActivationAnim})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, waveRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Magical aura ring around the mirror
-    ctx.strokeStyle = isSolar ? 'rgba(253, 203, 110, 0.25)' : 'rgba(162, 155, 254, 0.28)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isActive
+      ? 'rgba(253, 203, 110, 0.75)'
+      : (isSolar ? 'rgba(253, 203, 110, 0.25)' : 'rgba(162, 155, 254, 0.28)');
+    ctx.lineWidth = isActive ? 3 : 2;
     ctx.beginPath();
     ctx.arc(0, 0, 24 + Math.sin(animTime * 3 + index) * 2, 0, Math.PI * 2);
     ctx.stroke();
