@@ -61,6 +61,7 @@ const LEVELS = [
   {
     name: 'Around the Ruin',
     maxMirrors: 3,
+    maxActivations: 4,
     emitter: { x: 1, y: 7, dir: { x: 1, y: 0 } },
     portal: { x: 10, y: 7 },
     walls: [
@@ -87,7 +88,8 @@ const LEVELS = [
     ],
     hazards: [
       { baseX: 9, baseY: 3, dx: 0, dy: 2, speed: 1.6 },
-      { baseX: 8, baseY: 6, dx: 1.5, dy: 0, speed: 1.4 }
+      { baseX: 8, baseY: 6, dx: 1.5, dy: 0, speed: 1.4 },
+      { baseX: 7, baseY: 2, dx: 0, dy: 1.5, speed: 1.8 }
     ]
   },
   {
@@ -141,6 +143,7 @@ let completedTargets = new Set();
 let score = 0;
 let selectedItemIndex = null;
 let activeMirrorIndex = null;
+let activationsUsed = 0;
 let mirrorActivationAnim = 0;
 let warningTimer = 0;
 let warningPos = null;
@@ -208,6 +211,7 @@ function loadLevel(index) {
   completedTargets.clear();
   selectedItemIndex = null;
   activeMirrorIndex = null;
+  activationsUsed = 0;
   mirrorActivationAnim = 0;
   warningTimer = 0;
   warningPos = null;
@@ -471,6 +475,12 @@ canvas.addEventListener('click', (e) => {
   const allMirrors = getAllMirrors();
   const clickedMirrorIdx = allMirrors.findIndex(m => m.x === gx && m.y === gy);
   if (clickedMirrorIdx !== -1 && allMirrors[clickedMirrorIdx].fixed) {
+    const level = LEVELS[currentLevelIndex];
+    if (level.maxActivations !== undefined && activationsUsed >= level.maxActivations) {
+      playTone(140, 0.2, 'sawtooth', 0.14);
+      spawnParticles(gx * TILE + TILE / 2, gy * TILE + TILE / 2, '#ff7675');
+      return;
+    }
     const mirror = allMirrors[clickedMirrorIdx];
     if (mirror.requiresType) {
       const selectedItem = selectedItemIndex !== null ? items[selectedItemIndex] : null;
@@ -480,6 +490,7 @@ canvas.addEventListener('click', (e) => {
         return;
       }
     }
+    activationsUsed++;
     activeMirrorIndex = clickedMirrorIdx;
     mirrorActivationAnim = 1.0;
     playTone(523.25, 0.1, 'triangle', 0.14);
