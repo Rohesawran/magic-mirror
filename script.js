@@ -4,6 +4,7 @@ const ctx = canvas.getContext('2d');
 const levelDisplay = document.getElementById('level-display');
 const mirrorsDisplay = document.getElementById('mirrors-display');
 const starsDisplay = document.getElementById('stars-display');
+const scoreDisplay = document.getElementById('score-display');
 const levelButtonsEl = document.getElementById('level-buttons');
 const winOverlay = document.getElementById('win-overlay');
 const winMessage = document.getElementById('win-message');
@@ -118,6 +119,8 @@ let playerMirrors = [];
 let beamPath = [];
 let collectedStars = new Set();
 let collectedItems = new Set();
+let completedTargets = new Set();
+let score = 0;
 let selectedItemIndex = null;
 let activeMirrorIndex = null;
 let mirrorActivationAnim = 0;
@@ -182,6 +185,7 @@ function loadLevel(index) {
   currentLevelIndex = index;
   playerMirrors = [];
   collectedItems.clear();
+  completedTargets.clear();
   selectedItemIndex = null;
   activeMirrorIndex = null;
   mirrorActivationAnim = 0;
@@ -198,6 +202,26 @@ function updateHUD() {
   const remaining = level.maxMirrors - playerMirrors.length;
   mirrorsDisplay.textContent = `${remaining} left`;
   starsDisplay.textContent = `${collectedStars.size} / ${level.stars.length}`;
+  scoreDisplay.textContent = `${score}`;
+}
+
+function validateTargets() {
+  const targets = LEVELS[currentLevelIndex].targets || [];
+  const items = LEVELS[currentLevelIndex].collectibles || [];
+
+  targets.forEach((t, idx) => {
+    if (completedTargets.has(idx)) return;
+    const matched = items.some(
+      (it, i) => !collectedItems.has(i) && it.x === t.x && it.y === t.y && it.type === t.requiredType
+    );
+    if (matched) {
+      completedTargets.add(idx);
+      score += 100;
+      playTone(783.99, 0.14, 'triangle', 0.16);
+      spawnParticles(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2, '#55efc4');
+    }
+  });
+  updateHUD();
 }
 
 function getAllMirrors() {
@@ -393,6 +417,7 @@ canvas.addEventListener('click', (e) => {
       spawnParticles(sel.x * TILE + TILE / 2, sel.y * TILE + TILE / 2, '#a29bfe');
       spawnParticles(validPos.x * TILE + TILE / 2, validPos.y * TILE + TILE / 2, '#fdcb6e');
       selectedItemIndex = null;
+      validateTargets();
       return;
     }
   }
