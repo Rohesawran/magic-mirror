@@ -1360,44 +1360,48 @@ function drawPlayer() {
 }
 
 function render(timestamp) {
-  const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.05) : 0;
-  lastTime = timestamp;
-  animTime = timestamp / 1000;
+  try {
+    const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.05) : 0;
+    lastTime = timestamp;
+    animTime = timestamp / 1000;
 
-  if (homeScreen.classList.contains('hidden')) {
-    updatePlayer(dt);
-    if (!levelWon && timeRemaining > 0) {
-      timeRemaining = Math.max(0, timeRemaining - dt);
-      const secs = Math.ceil(timeRemaining);
-      timerDisplay.textContent = `${secs}s`;
-      timerDisplay.style.color = secs <= 15 ? '#ff7675' : 'var(--gold)';
-      if (timeRemaining === 0) {
-        levelWon = true;
-        playTone(140, 0.3, 'sawtooth', 0.15);
-        winOverlay.querySelector('h2').textContent = '💀 Game Over';
-        winMessage.textContent = 'Time expired! Try again.';
-        nextLevelBtn.style.display = 'none';
-        winOverlay.classList.remove('hidden');
+    if (homeScreen.classList.contains('hidden')) {
+      updatePlayer(dt);
+      if (!levelWon && timeRemaining > 0) {
+        timeRemaining = Math.max(0, timeRemaining - dt);
+        const secs = Math.ceil(timeRemaining);
+        timerDisplay.textContent = `${secs}s`;
+        timerDisplay.style.color = secs <= 15 ? '#ff7675' : 'var(--gold)';
+        if (timeRemaining === 0) {
+          levelWon = true;
+          playTone(140, 0.3, 'sawtooth', 0.15);
+          winOverlay.querySelector('h2').textContent = '💀 Game Over';
+          winMessage.textContent = 'Time expired! Try again.';
+          nextLevelBtn.style.display = 'none';
+          winOverlay.classList.remove('hidden');
+        }
       }
     }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    drawBackground();
+    drawFireflies();
+    drawGrid();
+    drawWalls();
+    drawTargets();
+    drawStars();
+    drawCollectibles();
+    drawPortal();
+    drawBeam();
+    drawEmitter();
+    drawMirrors();
+    drawHazards();
+    drawPlayer();
+    drawParticles();
+  } catch (err) {
+    console.error('Render error:', err);
   }
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  drawBackground();
-  drawFireflies();
-  drawGrid();
-  drawWalls();
-  drawTargets();
-  drawStars();
-  drawCollectibles();
-  drawPortal();
-  drawBeam();
-  drawEmitter();
-  drawMirrors();
-  drawHazards();
-  drawPlayer();
-  drawParticles();
 
   requestAnimationFrame(render);
 }
